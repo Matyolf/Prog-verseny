@@ -3,6 +3,9 @@ from tkinter import messagebox, ttk
 import random
 import os
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+IMAGES_DIR = os.path.join(BASE_DIR, "kepek")
+
 SCALE = 2
 SCENE_WIDTH = 256 * SCALE   # 512
 SCENE_HEIGHT = 320 * SCALE  # 640
