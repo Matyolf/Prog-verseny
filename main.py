@@ -19,11 +19,11 @@ HUD_GOLD = "#ffd966"
 HUD_TEXT = "#f5e8c8"
 
 # Placeholder state variables for future game logic
-creature_skill = 0
-creature_HP = 100
+creature_skill = 7
+creature_HP = 7
 
 player_skill = 0
-player_HP = 100
+player_HP = 10
 
 
 class BasePage(tk.Frame):
@@ -443,8 +443,12 @@ class Page215(StoryPage):
     page_badge = "215. oldal"
     bg_image_file = "215.png"
     story_text = (
-        "Kardoddal utat vágsz a szivacsszerű akadályon.\n"
-        "(Ide kerül a 215. oldal szövege és választásai.)"
+        "Kardod könnyedén áthatol a spóragolyó vékonykülső burkán. Sűrű barna"
+        "spórafelhő csap ki a golyóból, és körülvesz. Némelyik spóra a bőrödhöz tapad, és"
+        "rettenetes viszketést okoz. Nagy daganatok nőnek az arcodon és karodon, és a"
+        "bőröd mintha égne. 2 ÉLETERŐ pontot veszítesz. Vadul vakarózva átléped a"
+        "leeresztett golyót, és keletnek veszed az utad."
+
     )
     left_target_label = "➔ Vége"
     left_choice_text = "Balra mész"
@@ -504,22 +508,26 @@ class Page387(StoryPage):
     bg_image_file = "387.png"
     story_text = (
         "Egy baltás alak állja el az utadat a járatban.\n"
-        "(Ide kerül a 387. oldal szövege és választásai.)"
+        "Hallod, hogy elölről súlyos lépések közelednek. Egy széles, állatbőrökbe öltözött,"
+        "kőbaltás, primitívlény lép elő. Ahogy meglát, morog, a földre köp, majd a kőbaltát"
+        "felemelve közeledik, és mindennek kinéz, csak barátságosnak nem. Előhúzod"
+        "kardodat, és felkészülsz, hogy megküzdj a Barlangi Emberrel."
+        f"\n Barlangi Ember; ÜGYESSÉG: {creature_skill} ÉLETERŐ: {creature_HP}"
     )
-    left_target_label = "➔ Vége"
-    left_choice_text = "Balra mész"
-    left_target = "end"
-    right_target_label = "➔ Vége"
-    right_choice_text = "Jobbra mész"
-    right_target = "end"
+    left_target_label = "➔ Támadás"
+    left_choice_text = "Támadás"
+    left_target = "fight"
+    right_target_label = "➔ Támadás"
+    right_choice_text = "Támadás"
+    right_target = "fight"
 
 
 class EndPage(StoryPage):
     page_badge = "Vége"
     bg_image_file = "vege.png"
     story_text = (
-        "Véget ért a kaland. Itt jelenik majd meg a végső állapotod az "
-        "eredeti képességpontokhoz képest."
+        "Véget ért a kaland."
+        f"Életerőd: {player_HP}, Ügyességpontod: {player_skill}"
     )
     left_target_label = "➔ 1. oldal"
     left_choice_text = "Újrakezdés"
