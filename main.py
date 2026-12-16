@@ -1,7 +1,6 @@
-import tkinter as tk
-from tkinter import messagebox, ttk
-import random
 import os
+import random
+import tkinter as tk
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 IMAGES_DIR = os.path.join(BASE_DIR, "kepek")
@@ -18,12 +17,17 @@ HUD_BG = "#1f1610"
 HUD_GOLD = "#ffd966"
 HUD_TEXT = "#f5e8c8"
 
-
 creature_skill = 7
 creature_HP = 7
 
 player_skill = 0
 player_HP = 10
+player_luck = 0
+player_gold = 0
+
+start_skill = 0
+start_HP = 0
+start_luck = 0
 
 
 class BasePage(tk.Frame):
@@ -47,7 +51,10 @@ class BasePage(tk.Frame):
         if self.bg_image_file:
             bg = self.controller.load_image(self.bg_image_file, scale=SCALE)
             if bg is not None:
-                self.canvas.create_image(0, 0, anchor=tk.NW, image=bg)
+                self.canvas.create_image(0, 0, anchor=tk.NW, image=bg, tags="bg_image")
+
+    def on_show(self):
+        pass
 
     def _draw_bubble(self, x1, y1, x2, y2, text, font=("Georgia", 10),
                      tag="bubble", tail_x=None, tail_y=None):
@@ -95,7 +102,6 @@ class BasePage(tk.Frame):
 
 
 class MenuPage(BasePage):
-    
 
     bg_image_file = "menű 1.png"
 
@@ -119,14 +125,12 @@ class MenuPage(BasePage):
         for item in self.MENU_BUTTONS:
             x1, y1, x2, y2 = item["box"]
             bid = item["id"]
-            # Subtle layered button frame over the menu artwork
             self.canvas.create_rectangle(
                 x1, y1, x2, y2,
                 outline="#8a6d4b",
                 width=1,
                 tags=("menu_btn", f"btn_box_{bid}"),
             )
-            # Hover pointer arrow (hidden until hovered)
             self.canvas.create_text(
                 x1 - 14,
                 (y1 + y2) // 2,
@@ -177,11 +181,12 @@ class MenuPage(BasePage):
 
         hit = self._hit_test(event.x, event.y)
         if hit == "start":
+            self.controller.reset_game()
             self.controller.show_page("1")
         elif hit == "load":
-            self._show_placeholder_bubble("LOAD GAME\n\n(Csak UI – betöltés logika később)")
+            self._show_placeholder_bubble("LOAD GAME\n\n(Betöltés funkció később)")
         elif hit == "settings":
-            self._show_placeholder_bubble("SETTINGS\n\n(Csak UI – beállítások később)")
+            self._show_placeholder_bubble("SETTINGS\n\n(Beállítások később)")
 
     def _show_placeholder_bubble(self, msg):
         self.canvas.delete("menu_popup")
@@ -192,7 +197,8 @@ class MenuPage(BasePage):
             tag="menu_popup",
         )
         self._popup_open = True
-        
+
+
 class StoryPage(BasePage):
     page_badge = ""
     story_text = ""
@@ -216,17 +222,34 @@ class StoryPage(BasePage):
         self.canvas.bind("<Leave>", self._on_mouse_leave)
         self.canvas.bind("<Button-1>", self._on_canvas_click)
 
+    def on_show(self):
+        self._set_hand_hover(None)
+        self._refresh_stats_hud()
+        self.set_story_text(self.story_text)
+
     def _build_top_hud(self):
         # Page number pill (top-left)
         self.canvas.create_rectangle(
-            12, 10, 128, 36,
+            12, 10, 118, 36,
             fill=HUD_BG, outline=HUD_GOLD, width=1,
         )
         self.canvas.create_text(
-            70, 23,
+            65, 23,
             text=self.page_badge,
             font=("Georgia", 10, "bold"),
             fill=HUD_GOLD,
+        )
+
+        # Stats pill (top-center)
+        self.canvas.create_rectangle(
+            124, 10, 358, 36,
+            fill=HUD_BG, outline="#8a6d4b", width=1,
+        )
+        self.stats_hud_item = self.canvas.create_text(
+            241, 23,
+            text="",
+            font=("Segoe UI", 8, "bold"),
+            fill=HUD_TEXT,
         )
 
         # Toggle story bubble button (top-right, next to Menü)
@@ -262,11 +285,22 @@ class StoryPage(BasePage):
         )
         self.canvas.create_window(466, 23, window=self.menu_btn, width=62, height=26)
 
+    def _refresh_stats_hud(self):
+        self.canvas.itemconfigure(
+            self.stats_hud_item,
+            text=f"ÜGY: {player_skill}  ÉLE: {player_HP}  SZE: {player_luck}  AR: {player_gold}",
+        )
+
     def _build_main_text_bubble(self):
-        # Measure approximate line count to size the parchment bubble cleanly
+        self.set_story_text(self.story_text)
+
+    def set_story_text(self, text):
+        self.story_text = text
+        self.canvas.delete("main_story_bubble")
+
         tmp_id = self.canvas.create_text(
             0, 0,
-            text=self.story_text,
+            text=text,
             font=("Georgia", 10),
             width=SCENE_WIDTH - 64,
             anchor=tk.NW,
@@ -276,13 +310,15 @@ class StoryPage(BasePage):
         text_h = (bbox[3] - bbox[1]) if bbox else 80
 
         y1 = 46
-        y2 = min(330, y1 + text_h + 26)
+        y2 = min(334, y1 + text_h + 26)
         self._draw_bubble(
             18, y1, SCENE_WIDTH - 18, y2,
-            text=self.story_text,
+            text=text,
             font=("Georgia", 10),
             tag="main_story_bubble",
         )
+        if not self._story_visible:
+            self.canvas.itemconfigure("main_story_bubble", state=tk.HIDDEN)
 
     def _toggle_story_bubble(self):
         self._story_visible = not self._story_visible
@@ -383,11 +419,18 @@ class StoryPage(BasePage):
         hit = self._hit_test_hand(event.x, event.y)
         if hit == "left" and self.left_target:
             self._set_hand_hover(None)
-            self.controller.show_page(self.left_target)
+            self.on_left_selected()
         elif hit == "right" and self.right_target:
             self._set_hand_hover(None)
-            self.controller.show_page(self.right_target)
-        
+            self.on_right_selected()
+
+    def on_left_selected(self):
+        self.controller.show_page(self.left_target)
+
+    def on_right_selected(self):
+        self.controller.show_page(self.right_target)
+
+
 class Page1(StoryPage):
     page_badge = "1. oldal"
     bg_image_file = "1. oldal.png"
@@ -443,12 +486,11 @@ class Page215(StoryPage):
     page_badge = "215. oldal"
     bg_image_file = "215.png"
     story_text = (
-        "Kardod könnyedén áthatol a spóragolyó vékonykülső burkán. Sűrű barna"
-        "spórafelhő csap ki a golyóból, és körülvesz. Némelyik spóra a bőrödhöz tapad, és"
-        "rettenetes viszketést okoz. Nagy daganatok nőnek az arcodon és karodon, és a"
-        "bőröd mintha égne. 2 ÉLETERŐ pontot veszítesz. Vadul vakarózva átléped a"
+        "Kardod könnyedén áthatol a spóragolyó vékony külső burkán. Sűrű barna "
+        "spórafelhő csap ki a golyóból, és körülvesz. Némelyik spóra a bőrödhöz tapad, és "
+        "rettenetes viszketést okoz. Nagy daganatok nőnek az arcodon és karodon, és a "
+        "bőröd mintha égne. 2 ÉLETERŐ pontot veszítesz. Vadul vakarózva átléped a "
         "leeresztett golyót, és keletnek veszed az utad."
-
     )
     left_target_label = "➔ Vége"
     left_choice_text = "Balra mész"
@@ -457,44 +499,56 @@ class Page215(StoryPage):
     right_choice_text = "Jobbra mész"
     right_target = "end"
 
+    def on_show(self):
+        global player_HP
+        if not self.controller.visited_215:
+            self.controller.visited_215 = True
+            player_HP = max(0, player_HP - 2)
+        super().on_show()
+
 
 class Page270(StoryPage):
     page_badge = "270. oldal"
-    bg_image_file = "270_1.png"
+    bg_image_file = "270_2.png"
     story_text = (
-        "A kőasztalon álló névre szóló doboz előtt állsz.\n"
-        "A doboz teteje könnyedén nyílik. Benne két aranypénzt találsz, és egy üzenetet,"
-        "amely egy kis pergamenen neked szól. Előbb zsebre vágod az aranyakat, aztán"
-        "elolvasod az üzenetet: - „Jól tetted. Legalább volt annyi eszed, hogy megállj és"
-        "elfogadd az ajándékot. Most azt tanácsolom neked, hogy keress és használj"
-        "különféle tárgyakat, ha sikerrel akarsz áthaladni Halállabirintusomon.” Az aláírás"
-        "Szukumvit. Megjegyzed a tanácsot, apródarabokra téped a pergament, és tovább"
-        "mészészak felé. Lapozz a 66-ra."
+        "A doboz teteje könnyedén nyílik. Benne két aranypénzt találsz, és egy üzenetet, "
+        "amely egy kis pergamenen neked szól. Előbb zsebre vágod az aranyakat, aztán "
+        "elolvasod az üzenetet: „Jól tetted. Legalább volt annyi eszed, hogy megállj és "
+        "elfogadd az ajándékot. Most azt tanácsolom neked, hogy keress és használj "
+        "különféle tárgyakat, ha sikerrel akarsz áthaladni Halállabirintusomon.” Az aláírás "
+        "Szukumvit. Megjegyzed a tanácsot, apró darabokra téped a pergament, és tovább "
+        "mész észak felé. Lapozz a 66-ra."
     )
-    left_target_label = "➔ Vége"
-    left_choice_text = "Kinyitod a dobozt"
-    left_target = "end"
+    left_target_label = "➔ 66. oldal"
+    left_choice_text = "Tovább mész észak felé"
+    left_target = "66"
     right_target_label = "➔ 66. oldal"
     right_choice_text = "Tovább mész észak felé"
     right_target = "66"
+
+    def on_show(self):
+        global player_gold
+        if not self.controller.visited_270:
+            self.controller.visited_270 = True
+            player_gold += 2
+        super().on_show()
 
 
 class Page293(StoryPage):
     page_badge = "293. oldal"
     bg_image_file = "293.png"
     story_text = (
-        "Nyugat felé követed a folyosót a nedves lábnyomok mentén.\n"
-        "A három pár nedves lábnyomot követve az alagútnyugati elágazásában"
-        "hamarosan egy újabb el-ágazáshoz érsz. Ha továbbmész nyugat felé a"
-        "lábnyomokat követve, lapozz a 137-re. Ha inkább észak felé mész a harmadik pár"
+        "Nyugat felé követed a folyosót a nedves lábnyomok mentén. "
+        "A három pár nedves lábnyomot követve az alagút nyugati elágazásában "
+        "hamarosan egy újabb elágazáshoz érsz. Ha továbbmész nyugat felé a "
+        "lábnyomokat követve, lapozz a 137-re. Ha inkább észak felé mész a harmadik pár "
         "lábnyom után, lapozz a 387-re."
-        
     )
     left_target_label = "➔ 387. oldal"
-    left_choice_text = "Balra mész"
+    left_choice_text = "Észak felé mész (387)"
     left_target = "387"
     right_target_label = "➔ Vége"
-    right_choice_text = "Jobbra mész"
+    right_choice_text = "Nyugat felé mész (Vége)"
     right_target = "end"
 
 
@@ -502,9 +556,8 @@ class Page373(StoryPage):
     page_badge = "373. oldal"
     bg_image_file = "373.png"
     story_text = (
-        "Átmászol a lágy, barna akadályon és tovább haladsz az alagútban.\n"
-        "Fölmászol a lágy sziklára, attól tartasz, hogy bár-melyik pillanatban elnyelhet."
-        "Nehéz átvergődni rajta, mert puha anyagában alig tudod a lábadat emelni, de végül"
+        "Fölmászol a lágy sziklára, attól tartasz, hogy bármelyik pillanatban elnyelhet. "
+        "Nehéz átvergődni rajta, mert puha anyagában alig tudod a lábadat emelni, de végül "
         "átvergődsz rajta. Megkönnyebbülten érsz újra szilárd talajra, és fordulsz kelet felé."
     )
     left_target_label = "➔ Vége"
@@ -518,149 +571,250 @@ class Page373(StoryPage):
 class Page387(StoryPage):
     page_badge = "387. oldal"
     bg_image_file = "387.png"
-    story_text = (
-        "Egy baltás alak állja el az utadat a járatban.\n"
-        "Hallod, hogy elölről súlyos lépések közelednek. Egy széles, állatbőrökbe öltözött,"
-        "kőbaltás, primitívlény lép elő. Ahogy meglát, morog, a földre köp, majd a kőbaltát"
-        "felemelve közeledik, és mindennek kinéz, csak barátságosnak nem. Előhúzod"
-        "kardodat, és felkészülsz, hogy megküzdj a Barlangi Emberrel."
-        f"\n Barlangi Ember; ÜGYESSÉG: {creature_skill} ÉLETERŐ: {creature_HP}"
-    )
     left_target_label = "➔ Támadás"
     left_choice_text = "Támadás"
     left_target = "fight"
     right_target_label = "➔ Támadás"
     right_choice_text = "Támadás"
     right_target = "fight"
+
+    def on_show(self):
+        self.story_text = (
+            "Hallod, hogy elölről súlyos lépések közelednek. Egy széles, állatbőrökbe öltözött, "
+            "kőbaltás, primitív lény lép elő. Ahogy meglát, morog, a földre köp, majd a kőbaltát "
+            "felemelve közeledik, és mindennek kinéz, csak barátságosnak nem. Előhúzod "
+            "kardodat, és felkészülsz, hogy megküzdj a Barlangi Emberrel.\n"
+            f"Barlangi Ember — ÜGYESSÉG: {creature_skill}, ÉLETERŐ: {creature_HP}"
+        )
+        super().on_show()
+
+
+def _roll_2d6():
+    return random.randint(1, 6) + random.randint(1, 6)
 
 
 class Fight(StoryPage):
-    creature_attack_force = 0
-    player_attack_force = 0
-    page_badge = "387. oldal"
+    page_badge = "387. Harc"
     bg_image_file = "387.png"
-    
-    def creature(creature_attack_force):
-        cube_a = random.randint(1, 6)
-        cube_b = random.randint(1, 6)
-        creature_attack_force = cube_a + cube_b + creature_skill
 
+    def on_show(self):
+        global creature_HP, player_HP
 
-    p_cube_a = random.randint(1, 6)
-    p_cube_b = random.randint(1, 6)
-    player_attack_force = p_cube_a + p_cube_b + player_skill
+        if creature_HP <= 0:
+            self.story_text = (
+                "A Barlangi Ember legyőzve fekszik a földön!\n"
+                f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}"
+            )
+            self._set_continue_end()
+            super().on_show()
+            return
 
-    creature(creature_attack_force)
+        if player_HP <= 0:
+            self.story_text = (
+                "Elfogyott az életerőd, nem tudod folytatni a harcot!\n"
+                f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}"
+            )
+            self._set_continue_end()
+            super().on_show()
+            return
 
-    if creature_HP > 0 and player_HP > 0:
+        creature_attack_force = _roll_2d6() + creature_skill
+        player_attack_force = _roll_2d6() + player_skill
+
+        roll_summary = (
+            f"Támadóerőd: {player_attack_force} | "
+            f"Barlangi Ember támadóereje: {creature_attack_force}\n"
+        )
+
         if creature_attack_force > player_attack_force:
-            player_HP -= 2
-            story_text = (
-                f"A Barlangi Ember erősebbnek bizonyult. "
-                f"Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
-            left_target_label = "➔ Támadás"
-            left_choice_text = "Támadás"
-            left_target = "fight"
-            right_target_label = "➔ Szerencse"
-            right_choice_text = "Szerencse próbálása"
-            right_target = "luck_defend"
+            player_HP = max(0, player_HP - 2)
+            if player_HP <= 0:
+                self.story_text = (
+                    roll_summary
+                    + "A Barlangi Ember erősebbnek bizonyult és halálos sebet ejtett rajtad!\n"
+                    f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}"
+                )
+                self._set_continue_end()
+            else:
+                self.story_text = (
+                    roll_summary
+                    + "A Barlangi Ember erősebbnek bizonyult (2 sebzést kaptál).\n"
+                    f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}"
+                )
+                self.left_target_label = "➔ Támadás"
+                self.left_choice_text = "Következő forduló"
+                self.left_target = "fight"
+                if player_luck > 0:
+                    self.right_target_label = "➔ Szerencse"
+                    self.right_choice_text = "Szerencse próbálása"
+                    self.right_target = "luck_defend"
+                else:
+                    self.right_target_label = "➔ Támadás"
+                    self.right_choice_text = "Nincs több szerencséd"
+                    self.right_target = "fight"
+
         elif creature_attack_force == player_attack_force:
-            story_text = (
-                f"A Barlangi Ember és te egyenlő erősek voltatok. "
-                f"Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
-            left_target_label = "➔ Támadás"
-            left_choice_text = "Támadás"
-            left_target = "fight"
-            right_target_label = "➔ Támadás"
-            right_choice_text = "Támadás"
-            right_target = "fight"
-        elif creature_attack_force < player_attack_force:
-            creature_HP -= 2
-            story_text = (
-                f"Te voltál erősebb. "
-                f"Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
-            left_target_label = "➔ Támadás"
-            left_choice_text = "Támadás"
-            left_target = "fight"
-            right_target_label = "➔ Szerencse"
-            right_choice_text = "Szerencse próbálása"
-            right_target = "luck_attack"
+            self.story_text = (
+                roll_summary
+                + "Egyenlő erősek voltatok, kivédtétek egymás csapását!\n"
+                f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}"
+            )
+            self.left_target_label = "➔ Támadás"
+            self.left_choice_text = "Következő forduló"
+            self.left_target = "fight"
+            self.right_target_label = "➔ Támadás"
+            self.right_choice_text = "Következő forduló"
+            self.right_target = "fight"
+
+        else:
+            creature_HP = max(0, creature_HP - 2)
+            if creature_HP <= 0:
+                self.story_text = (
+                    roll_summary
+                    + "Te voltál erősebb, és legyőzted a Barlangi Embert!\n"
+                    f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}"
+                )
+                self._set_continue_end()
+            else:
+                self.story_text = (
+                    roll_summary
+                    + "Te voltál erősebb (2 sebzést okoztál).\n"
+                    f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}"
+                )
+                self.left_target_label = "➔ Támadás"
+                self.left_choice_text = "Következő forduló"
+                self.left_target = "fight"
+                if player_luck > 0:
+                    self.right_target_label = "➔ Szerencse"
+                    self.right_choice_text = "Szerencse próbálása"
+                    self.right_target = "luck_attack"
+                else:
+                    self.right_target_label = "➔ Támadás"
+                    self.right_choice_text = "Nincs több szerencséd"
+                    self.right_target = "fight"
+
+        super().on_show()
+
+    def _set_continue_end(self):
+        self.left_target_label = "➔ Vége"
+        self.left_choice_text = "Tovább"
+        self.left_target = "end"
+        self.right_target_label = "➔ Vége"
+        self.right_choice_text = "Tovább"
+        self.right_target = "end"
 
 
 class Luck_attack(StoryPage):
-    cube = random.randint(1, 6)
-    luck = cube + 6
-    player_attack_force = 0
-    page_badge = "387. oldal"
+    page_badge = "387. Szerencse"
     bg_image_file = "387.png"
-    
-    def player(player_attack_force):
-            cube_a = random.randint(1, 6)
-            cube_b = random.randint(1, 6)
-            player_attack_force = cube_a + cube_b + player_skill
 
-    player(player_attack_force)
-    
-    if player_attack_force < luck:
-        creature_HP -= 2
-        story_text = ("Szerencséd volt. A Barlangi Ember nem tudta kivédeni a sebzésedet."
-                      " Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
-    elif player_attack_force > luck:
-        creature_HP += 1
-        story_text = ("Balszerencséd volt. A Barlangi Ember kivédte a sebzésed egy részét."
-                      " Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
-    
-    left_target_label = "➔ Támadás"
-    left_choice_text = "Támadás"
-    left_target = "fight"
-    right_target_label = "➔ Támadás"
-    right_choice_text = "Támadás"
-    right_target = "fight"
-        
+    def on_show(self):
+        global creature_HP, player_luck
+
+        luck_roll = _roll_2d6()
+        lucky = luck_roll < player_luck
+        player_luck = max(0, player_luck - 1)
+
+        if lucky:
+            creature_HP = max(0, creature_HP - 2)
+            msg = f"Szerencséd volt! (Dobás: {luck_roll}) További 2 sebzést okoztál."
+        else:
+            creature_HP += 1
+            msg = f"Balszerencséd volt! (Dobás: {luck_roll}) A Barlangi Ember kivédte a sebzés egy részét."
+
+        if creature_HP <= 0:
+            self.story_text = (
+                f"{msg} Legyőzted a Barlangi Embert!\n"
+                f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}, Szerencséd: {player_luck}"
+            )
+            self.left_target_label = "➔ Vége"
+            self.left_choice_text = "Tovább"
+            self.left_target = "end"
+            self.right_target_label = "➔ Vége"
+            self.right_choice_text = "Tovább"
+            self.right_target = "end"
+        else:
+            self.story_text = (
+                f"{msg}\n"
+                f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}, Szerencséd: {player_luck}"
+            )
+            self.left_target_label = "➔ Támadás"
+            self.left_choice_text = "Következő forduló"
+            self.left_target = "fight"
+            self.right_target_label = "➔ Támadás"
+            self.right_choice_text = "Következő forduló"
+            self.right_target = "fight"
+
+        super().on_show()
+
+
 class Luck_defend(StoryPage):
-    cube = random.randint(1, 6)
-    luck = cube + 6
-    creature_attack_force = 0
-    page_badge = "387. oldal"
+    page_badge = "387. Szerencse"
     bg_image_file = "387.png"
-    
-    def creature(creature_attack_force):
-            cube_a = random.randint(1, 6)
-            cube_b = random.randint(1, 6)
-            creature_attack_force = cube_a + cube_b + creature_skill
 
-    creature(creature_attack_force)
-    
-    if creature_attack_force < luck:
-        creature_HP += 1
-        story_text = ("Szerencséd volt. A Barlangi Ember nem tudott annyira megsebezni."
-                      " Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
-    elif creature_attack_force > luck:
-        player_HP -= 1
-        story_text = ("Balszerencséd volt. A Barlangi Ember erőset ütött."
-                      " Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
-    
-    left_target_label = "➔ Támadás"
-    left_choice_text = "Támadás"
-    left_target = "fight"
-    right_target_label = "➔ Támadás"
-    right_choice_text = "Támadás"
-    right_target = "fight"
+    def on_show(self):
+        global player_HP, player_luck
+
+        luck_roll = _roll_2d6()
+        lucky = luck_roll < player_luck
+        player_luck = max(0, player_luck - 1)
+
+        if lucky:
+            player_HP += 1
+            msg = f"Szerencséd volt! (Dobás: {luck_roll}) Csak 1 ÉLETERŐ pontot vesztettél."
+        else:
+            player_HP = max(0, player_HP - 1)
+            msg = f"Balszerencséd volt! (Dobás: {luck_roll}) Összesen 3 ÉLETERŐ pontot vesztettél."
+
+        if player_HP <= 0:
+            self.story_text = (
+                f"{msg} Elfogyott az életerőd!\n"
+                f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}, Szerencséd: {player_luck}"
+            )
+            self.left_target_label = "➔ Vége"
+            self.left_choice_text = "Tovább"
+            self.left_target = "end"
+            self.right_target_label = "➔ Vége"
+            self.right_choice_text = "Tovább"
+            self.right_target = "end"
+        else:
+            self.story_text = (
+                f"{msg}\n"
+                f"Életerőd: {player_HP}, Barlangi Ember életereje: {creature_HP}, Szerencséd: {player_luck}"
+            )
+            self.left_target_label = "➔ Támadás"
+            self.left_choice_text = "Következő forduló"
+            self.left_target = "fight"
+            self.right_target_label = "➔ Támadás"
+            self.right_choice_text = "Következő forduló"
+            self.right_target = "fight"
+
+        super().on_show()
 
 
 class EndPage(StoryPage):
     page_badge = "Vége"
     bg_image_file = "vege.png"
-    story_text = (
-        "Véget ért a kaland."
-        f"Életerőd: {player_HP}, Ügyességpontod: {player_skill}"
-    )
     left_target_label = "➔ 1. oldal"
     left_choice_text = "Újrakezdés"
     left_target = "1"
     right_target_label = "➔ Menü"
     right_choice_text = "Vissza a menübe"
     right_target = "menu"
+
+    def on_show(self):
+        status = "Meghaltál a labirintusban." if player_HP <= 0 else "Túlélted a kalandot!"
+        self.story_text = (
+            f"Véget ért a kaland. {status}\n\n"
+            f"Kezdeti — Ügyesség: {start_skill}, Életerő: {start_HP}, Szerencse: {start_luck}\n"
+            f"Jelenlegi — Ügyesség: {player_skill}, Életerő: {player_HP}, "
+            f"Szerencse: {player_luck}, Arany: {player_gold}"
+        )
+        super().on_show()
+
+    def on_left_selected(self):
+        self.controller.reset_game()
+        self.controller.show_page(self.left_target)
 
 
 PAGES = {
@@ -676,7 +830,7 @@ PAGES = {
     "end": EndPage,
     "fight": Fight,
     "luck_attack": Luck_attack,
-    "luck_defend": Luck_defend
+    "luck_defend": Luck_defend,
 }
 
 
@@ -737,6 +891,9 @@ class StoryGameApp(tk.Tk):
 
         self._image_cache = {}
         self._hand_sprites = None
+        self.visited_215 = False
+        self.visited_270 = False
+        self.reset_game()
 
         self.container = tk.Frame(self, bg="#0d0a08")
         self.container.pack(fill=tk.BOTH, expand=True)
@@ -750,6 +907,26 @@ class StoryGameApp(tk.Tk):
             frame.grid(row=0, column=0, sticky="nsew")
 
         self.show_page("menu")
+
+    def reset_game(self):
+        global creature_skill, creature_HP
+        global player_skill, player_HP, player_luck, player_gold
+        global start_skill, start_HP, start_luck
+
+        creature_skill = 7
+        creature_HP = 7
+
+        start_skill = random.randint(1, 6) + 6
+        start_HP = _roll_2d6() + 12
+        start_luck = random.randint(1, 6) + 6
+
+        player_skill = start_skill
+        player_HP = start_HP
+        player_luck = start_luck
+        player_gold = 0
+
+        self.visited_215 = False
+        self.visited_270 = False
 
     def load_image(self, filename, scale=SCALE):
         key = (filename, scale)
@@ -785,6 +962,7 @@ class StoryGameApp(tk.Tk):
     def show_page(self, page_id):
         frame = self.frames.get(page_id)
         if frame is not None:
+            frame.on_show()
             frame.tkraise()
 
 
