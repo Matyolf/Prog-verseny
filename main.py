@@ -88,6 +88,356 @@ class BasePage(tk.Frame):
             justify=tk.CENTER,
             tags=tag,
         )
+        
+class StoryPage(BasePage):
+    page_badge = ""
+    story_text = ""
+    left_target_label = ""
+    left_choice_text = "Balra"
+    left_target = None
+    right_target_label = ""
+    right_choice_text = "Jobbra"
+    right_target = None
+
+    def __init__(self, parent, controller):
+        super().__init__(parent, controller)
+        self._hovered_hand = None
+        self._story_visible = True
+
+        self._build_top_hud()
+        self._build_main_text_bubble()
+        self._build_hand_buttons()
+
+        self.canvas.bind("<Motion>", self._on_mouse_move)
+        self.canvas.bind("<Leave>", self._on_mouse_leave)
+        self.canvas.bind("<Button-1>", self._on_canvas_click)
+
+    def _build_top_hud(self):
+        # Page number pill (top-left)
+        self.canvas.create_rectangle(
+            12, 10, 128, 36,
+            fill=HUD_BG, outline=HUD_GOLD, width=1,
+        )
+        self.canvas.create_text(
+            70, 23,
+            text=self.page_badge,
+            font=("Georgia", 10, "bold"),
+            fill=HUD_GOLD,
+        )
+
+        # Toggle story bubble button (top-right, next to Menü)
+        self.toggle_btn = tk.Button(
+            self.canvas,
+            text="Szöveg",
+            font=("Segoe UI", 8, "bold"),
+            fg=HUD_TEXT,
+            bg=HUD_BG,
+            activebackground="#3b2b1e",
+            activeforeground=HUD_GOLD,
+            relief=tk.FLAT,
+            bd=1,
+            highlightbackground=HUD_GOLD,
+            cursor="hand2",
+            command=self._toggle_story_bubble,
+        )
+        self.canvas.create_window(396, 23, window=self.toggle_btn, width=62, height=26)
+
+        # Menu button layered on top-right
+        self.menu_btn = tk.Button(
+            self.canvas,
+            text="Menü",
+            font=("Segoe UI", 8, "bold"),
+            fg=HUD_TEXT,
+            bg=HUD_BG,
+            activebackground="#3b2b1e",
+            activeforeground=HUD_GOLD,
+            relief=tk.FLAT,
+            bd=1,
+            cursor="hand2",
+            command=lambda: self.controller.show_page("menu"),
+        )
+        self.canvas.create_window(466, 23, window=self.menu_btn, width=62, height=26)
+
+    def _build_main_text_bubble(self):
+        # Measure approximate line count to size the parchment bubble cleanly
+        tmp_id = self.canvas.create_text(
+            0, 0,
+            text=self.story_text,
+            font=("Georgia", 10),
+            width=SCENE_WIDTH - 64,
+            anchor=tk.NW,
+        )
+        bbox = self.canvas.bbox(tmp_id)
+        self.canvas.delete(tmp_id)
+        text_h = (bbox[3] - bbox[1]) if bbox else 80
+
+        y1 = 46
+        y2 = min(330, y1 + text_h + 26)
+        self._draw_bubble(
+            18, y1, SCENE_WIDTH - 18, y2,
+            text=self.story_text,
+            font=("Georgia", 10),
+            tag="main_story_bubble",
+        )
+
+    def _toggle_story_bubble(self):
+        self._story_visible = not self._story_visible
+        state = tk.NORMAL if self._story_visible else tk.HIDDEN
+        self.canvas.itemconfigure("main_story_bubble", state=state)
+
+    def _build_hand_buttons(self):
+        hands = self.controller.get_hand_sprites()
+        self.left_pos = (16, 420)
+        self.right_pos = (286, 430)
+
+        self.left_hand_item = self.canvas.create_image(
+            self.left_pos[0],
+            self.left_pos[1],
+            anchor=tk.NW,
+            image=hands["left_normal"],
+            tags="hand_left",
+        )
+        self.right_hand_item = self.canvas.create_image(
+            self.right_pos[0],
+            self.right_pos[1],
+            anchor=tk.NW,
+            image=hands["right_normal"],
+            tags="hand_right",
+        )
+
+    def _hit_test_hand(self, cx, cy):
+        hands = self.controller.get_hand_sprites()
+
+        lx = (cx - self.left_pos[0]) // SCALE
+        ly = (cy - self.left_pos[1]) // SCALE
+        left_mask = hands["left_mask"]
+        if 0 <= ly < len(left_mask) and 0 <= lx < len(left_mask[0]):
+            if left_mask[ly][lx]:
+                return "left"
+
+        rx = (cx - self.right_pos[0]) // SCALE
+        ry = (cy - self.right_pos[1]) // SCALE
+        right_mask = hands["right_mask"]
+        if 0 <= ry < len(right_mask) and 0 <= rx < len(right_mask[0]):
+            if right_mask[ry][rx]:
+                return "right"
+
+        return None
+
+    def _set_hand_hover(self, side):
+        if side == self._hovered_hand:
+            return
+        self._hovered_hand = side
+        hands = self.controller.get_hand_sprites()
+
+        self.canvas.itemconfigure(
+            self.left_hand_item,
+            image=hands["left_highlight"] if side == "left" else hands["left_normal"],
+        )
+        self.canvas.itemconfigure(
+            self.right_hand_item,
+            image=hands["right_highlight"] if side == "right" else hands["right_normal"],
+        )
+
+        self.canvas.delete("choice_bubble")
+        if side == "left":
+            bubble_text = (
+                f"{self.left_target_label}\n{self.left_choice_text}"
+                if self.left_target_label else self.left_choice_text
+            )
+            self._draw_bubble(
+                14, 342, 246, 412,
+                text=bubble_text,
+                font=("Georgia", 9, "bold"),
+                tag="choice_bubble",
+                tail_x=110,
+                tail_y=432,
+            )
+        elif side == "right":
+            bubble_text = (
+                f"{self.right_target_label}\n{self.right_choice_text}"
+                if self.right_target_label else self.right_choice_text
+            )
+            self._draw_bubble(
+                266, 342, 498, 412,
+                text=bubble_text,
+                font=("Georgia", 9, "bold"),
+                tag="choice_bubble",
+                tail_x=402,
+                tail_y=438,
+            )
+
+        self.canvas.configure(cursor="hand2" if side else "")
+
+    def _on_mouse_move(self, event):
+        self._set_hand_hover(self._hit_test_hand(event.x, event.y))
+
+    def _on_mouse_leave(self, _event):
+        self._set_hand_hover(None)
+
+    def _on_canvas_click(self, event):
+        hit = self._hit_test_hand(event.x, event.y)
+        if hit == "left" and self.left_target:
+            self._set_hand_hover(None)
+            self.controller.show_page(self.left_target)
+        elif hit == "right" and self.right_target:
+            self._set_hand_hover(None)
+            self.controller.show_page(self.right_target)
+        
+class Page1(StoryPage):
+    page_badge = "1. oldal"
+    bg_image_file = "1. oldal.png"
+    story_text = (
+        "Miután öt percet haladtál lassan az alagútban, egy kőasztalhoz érsz, "
+        "amely a bal oldali fal mellett áll. Hat doboz van rajta, egyikükre "
+        "a te neved festették. Ha ki akarod nyitni a dobozt, lapozz a 270-re. "
+        "Ha inkább tovább haladsz észak felé, lapozz a 66-ra."
+    )
+    left_target_label = "➔ 270. oldal"
+    left_choice_text = "Kinyitod a dobozt"
+    left_target = "270"
+    right_target_label = "➔ 66. oldal"
+    right_choice_text = "Tovább haladsz észak felé"
+    right_target = "66"
+
+
+class Page56(StoryPage):
+    page_badge = "56. oldal"
+    bg_image_file = "56.png"
+    story_text = (
+        "Látod, hogy az akadály egy széles, barna, sziklaszerű tárgy. "
+        "Megérinted, és meglepve tapasztalod, hogy lágy, szivacsszerű. "
+        "Ha át szeretnél mászni rajta, lapozz a 373-ra. Ha ketté akarod vágni "
+        "a kardoddal, lapozz a 215-re."
+    )
+    left_target_label = "➔ 373. oldal"
+    left_choice_text = "Átmászol rajta"
+    left_target = "373"
+    right_target_label = "➔ 215. oldal"
+    right_choice_text = "Kettévágod a kardoddal"
+    right_target = "215"
+
+
+class Page66(StoryPage):
+    page_badge = "66. oldal"
+    bg_image_file = "66.png"
+    story_text = (
+        "Néhány perc gyaloglás után egy elágazáshoz érsz az alagútban. Egy, a "
+        "falra festett fehér nyíl nyugat felé mutat. A földön nedves lábnyomok "
+        "jelzik, merre haladtak az előtted járók: három a nyíl irányába, egy "
+        "pedig keletnek. Nyugat felé: 293. oldal. Keletnek: 56. oldal."
+    )
+    left_target_label = "➔ 293. oldal"
+    left_choice_text = "Nyugat felé mész"
+    left_target = "293"
+    right_target_label = "➔ 56. oldal"
+    right_choice_text = "Keletnek mész"
+    right_target = "56"
+
+
+class Page215(StoryPage):
+    page_badge = "215. oldal"
+    bg_image_file = "215.png"
+    story_text = (
+        "Kardoddal utat vágsz a szivacsszerű akadályon.\n"
+        "(Ide kerül a 215. oldal szövege és választásai.)"
+    )
+    left_target_label = "➔ Vége"
+    left_choice_text = "Balra mész"
+    left_target = "end"
+    right_target_label = "➔ Vége"
+    right_choice_text = "Jobbra mész"
+    right_target = "end"
+
+
+class Page270(StoryPage):
+    page_badge = "270. oldal"
+    bg_image_file = "270_1.png"
+    story_text = (
+        "A kőasztalon álló névre szóló doboz előtt állsz.\n"
+        "(Ide kerül a 270. oldal szövege és választásai.)"
+    )
+    left_target_label = "➔ Vége"
+    left_choice_text = "Kinyitod a dobozt"
+    left_target = "end"
+    right_target_label = "➔ 66. oldal"
+    right_choice_text = "Tovább mész észak felé"
+    right_target = "66"
+
+
+class Page293(StoryPage):
+    page_badge = "293. oldal"
+    bg_image_file = "293.png"
+    story_text = (
+        "Nyugat felé követed a folyosót a nedves lábnyomok mentén.\n"
+        "(Ide kerül a 293. oldal szövege és választásai.)"
+    )
+    left_target_label = "➔ 387. oldal"
+    left_choice_text = "Balra mész"
+    left_target = "387"
+    right_target_label = "➔ Vége"
+    right_choice_text = "Jobbra mész"
+    right_target = "end"
+
+
+class Page373(StoryPage):
+    page_badge = "373. oldal"
+    bg_image_file = "373.png"
+    story_text = (
+        "Átmászol a lágy, barna akadályon és tovább haladsz az alagútban.\n"
+        "(Ide kerül a 373. oldal szövege és választásai.)"
+    )
+    left_target_label = "➔ Vége"
+    left_choice_text = "Balra mész"
+    left_target = "end"
+    right_target_label = "➔ Vége"
+    right_choice_text = "Jobbra mész"
+    right_target = "end"
+
+
+class Page387(StoryPage):
+    page_badge = "387. oldal"
+    bg_image_file = "387.png"
+    story_text = (
+        "Egy baltás alak állja el az utadat a járatban.\n"
+        "(Ide kerül a 387. oldal szövege és választásai.)"
+    )
+    left_target_label = "➔ Vége"
+    left_choice_text = "Balra mész"
+    left_target = "end"
+    right_target_label = "➔ Vége"
+    right_choice_text = "Jobbra mész"
+    right_target = "end"
+
+
+class EndPage(StoryPage):
+    page_badge = "Vége"
+    bg_image_file = "vege.png"
+    story_text = (
+        "Véget ért a kaland. Itt jelenik majd meg a végső állapotod az "
+        "eredeti képességpontokhoz képest."
+    )
+    left_target_label = "➔ 1. oldal"
+    left_choice_text = "Újrakezdés"
+    left_target = "1"
+    right_target_label = "➔ Menü"
+    right_choice_text = "Vissza a menübe"
+    right_target = "menu"
+
+
+PAGES = {
+    "menu": MenuPage,
+    "1": Page1,
+    "56": Page56,
+    "66": Page66,
+    "215": Page215,
+    "270": Page270,
+    "293": Page293,
+    "373": Page373,
+    "387": Page387,
+    "end": EndPage,
+}
+
 
 def _build_hand_pair(src_img, x0, y0, x1, y1, scale=SCALE):
     w = x1 - x0
