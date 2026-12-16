@@ -88,3 +88,48 @@ class BasePage(tk.Frame):
             justify=tk.CENTER,
             tags=tag,
         )
+
+def _build_hand_pair(src_img, x0, y0, x1, y1, scale=SCALE):
+    w = x1 - x0
+    h = y1 - y0
+    grid = []
+    mask = []
+    for y in range(y0, y1):
+        row_pixels = []
+        row_mask = []
+        for x in range(x0, x1):
+            r, g, b = src_img.get(x, y)
+            if r >= 242 and g >= 242 and b >= 242:
+                row_pixels.append(None)
+                row_mask.append(False)
+            else:
+                row_pixels.append((r, g, b))
+                row_mask.append(True)
+        grid.append(row_pixels)
+        mask.append(row_mask)
+
+    normal = tk.PhotoImage(width=w, height=h)
+    highlight = tk.PhotoImage(width=w, height=h)
+
+    for py in range(h):
+        for px in range(w):
+            pixel = grid[py][px]
+            if pixel is None:
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    nx, ny = px + dx, py + dy
+                    if 0 <= nx < w and 0 <= ny < h and grid[ny][nx] is not None:
+                        highlight.put(HUD_GOLD, (px, py))
+                        break
+            else:
+                r, g, b = pixel
+                normal.put(f"#{r:02x}{g:02x}{b:02x}", (px, py))
+                r2 = min(255, int(r * 1.25 + 25))
+                g2 = min(255, int(g * 1.25 + 20))
+                b2 = min(255, int(b * 1.15 + 5))
+                highlight.put(f"#{r2:02x}{g2:02x}{b2:02x}", (px, py))
+
+    if scale > 1:
+        normal = normal.zoom(scale, scale)
+        highlight = highlight.zoom(scale, scale)
+
+    return normal, highlight, mask
