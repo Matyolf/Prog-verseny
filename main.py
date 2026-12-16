@@ -24,6 +24,7 @@ creature_HP = 100
 
 player_skill = 0
 player_HP = 100
+luck = 0
 
 
 class BasePage(tk.Frame):
@@ -545,6 +546,24 @@ class fight(StoryPage):
 
     if creature_attack_force > player_attack_force:
         player_HP -= 1
+
+class luck(StoryPage):
+    cube = random.randint(1, 6)
+    luck = cube + 6
+    page_badge = "387. oldal"
+    bg_image_file = "387.png"
+    story_text = (
+            "Egy baltás alak állja el az utadat a járatban.\n"
+            "(Ide kerül a 387. oldal szövege és választásai.)"
+        )
+    left_target_label = "➔ Támadás"
+    left_choice_text = "Támadás"
+    left_target = "fight"
+    right_target_label = "➔ Támadás"
+    right_choice_text = "Támadás"
+    right_target = "fight"
+
+
 
 
 class EndPage(StoryPage):
