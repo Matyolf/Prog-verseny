@@ -526,6 +526,27 @@ class Page387(StoryPage):
     right_target = "end"
 
 
+class fight(StoryPage):
+    creature_attack_force = 0
+    player_attack_force = 0
+
+    def creature(creature_attack_force):
+        cube_a = random.randint(1, 6)
+        cube_b = random.randint(1, 6)
+        creature_attack_force = cube_a + cube_b + creature_skill
+
+    def player(player_attack_force):
+        cube_a = random.randint(1, 6)
+        cube_b = random.randint(1, 6)
+        player_attack_force = cube_a + cube_b + player_skill
+
+    creature(creature_attack_force)
+    player(player_attack_force)
+
+    if creature_attack_force > player_attack_force:
+        player_HP -= 1
+
+
 class EndPage(StoryPage):
     page_badge = "Vége"
     bg_image_file = "vege.png"
