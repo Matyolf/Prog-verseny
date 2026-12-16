@@ -463,7 +463,13 @@ class Page270(StoryPage):
     bg_image_file = "270_1.png"
     story_text = (
         "A kőasztalon álló névre szóló doboz előtt állsz.\n"
-        "(Ide kerül a 270. oldal szövege és választásai.)"
+        "A doboz teteje könnyedén nyílik. Benne két aranypénzt találsz, és egy üzenetet,"
+        "amely egy kis pergamenen neked szól. Előbb zsebre vágod az aranyakat, aztán"
+        "elolvasod az üzenetet: - „Jól tetted. Legalább volt annyi eszed, hogy megállj és"
+        "elfogadd az ajándékot. Most azt tanácsolom neked, hogy keress és használj"
+        "különféle tárgyakat, ha sikerrel akarsz áthaladni Halállabirintusomon.” Az aláírás"
+        "Szukumvit. Megjegyzed a tanácsot, apródarabokra téped a pergament, és tovább"
+        "mészészak felé. Lapozz a 66-ra."
     )
     left_target_label = "➔ Vége"
     left_choice_text = "Kinyitod a dobozt"
@@ -478,7 +484,11 @@ class Page293(StoryPage):
     bg_image_file = "293.png"
     story_text = (
         "Nyugat felé követed a folyosót a nedves lábnyomok mentén.\n"
-        "(Ide kerül a 293. oldal szövege és választásai.)"
+        "A három pár nedves lábnyomot követve az alagútnyugati elágazásában"
+        "hamarosan egy újabb el-ágazáshoz érsz. Ha továbbmész nyugat felé a"
+        "lábnyomokat követve, lapozz a 137-re. Ha inkább észak felé mész a harmadik pár"
+        "lábnyom után, lapozz a 387-re."
+        
     )
     left_target_label = "➔ 387. oldal"
     left_choice_text = "Balra mész"
@@ -493,7 +503,9 @@ class Page373(StoryPage):
     bg_image_file = "373.png"
     story_text = (
         "Átmászol a lágy, barna akadályon és tovább haladsz az alagútban.\n"
-        "(Ide kerül a 373. oldal szövege és választásai.)"
+        "Fölmászol a lágy sziklára, attól tartasz, hogy bár-melyik pillanatban elnyelhet."
+        "Nehéz átvergődni rajta, mert puha anyagában alig tudod a lábadat emelni, de végül"
+        "átvergődsz rajta. Megkönnyebbülten érsz újra szilárd talajra, és fordulsz kelet felé."
     )
     left_target_label = "➔ Vége"
     left_choice_text = "Balra mész"
@@ -520,6 +532,27 @@ class Page387(StoryPage):
     right_target_label = "➔ Támadás"
     right_choice_text = "Támadás"
     right_target = "fight"
+
+
+class fight(StoryPage):
+    creature_attack_force = 0
+    player_attack_force = 0
+
+    def creature(creature_attack_force):
+        cube_a = random.randint(1, 6)
+        cube_b = random.randint(1, 6)
+        creature_attack_force = cube_a + cube_b + creature_skill
+
+    def player(player_attack_force):
+        cube_a = random.randint(1, 6)
+        cube_b = random.randint(1, 6)
+        player_attack_force = cube_a + cube_b + player_skill
+
+    creature(creature_attack_force)
+    player(player_attack_force)
+
+    if creature_attack_force > player_attack_force:
+        player_HP -= 1
 
 
 class EndPage(StoryPage):
