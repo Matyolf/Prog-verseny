@@ -18,14 +18,12 @@ HUD_BG = "#1f1610"
 HUD_GOLD = "#ffd966"
 HUD_TEXT = "#f5e8c8"
 
-# Placeholder state variables for future game logic
+
 creature_skill = 7
 creature_HP = 7
 
 player_skill = 0
 player_HP = 10
-player_HP = 100
-luck = 0
 
 
 class BasePage(tk.Frame):
@@ -536,43 +534,118 @@ class Page387(StoryPage):
     right_target = "fight"
 
 
-class fight(StoryPage):
+class Fight(StoryPage):
     creature_attack_force = 0
     player_attack_force = 0
-
+    page_badge = "387. oldal"
+    bg_image_file = "387.png"
+    
     def creature(creature_attack_force):
         cube_a = random.randint(1, 6)
         cube_b = random.randint(1, 6)
         creature_attack_force = cube_a + cube_b + creature_skill
 
-    def player(player_attack_force):
-        cube_a = random.randint(1, 6)
-        cube_b = random.randint(1, 6)
-        player_attack_force = cube_a + cube_b + player_skill
+
+    p_cube_a = random.randint(1, 6)
+    p_cube_b = random.randint(1, 6)
+    player_attack_force = p_cube_a + p_cube_b + player_skill
 
     creature(creature_attack_force)
-    player(player_attack_force)
 
-    if creature_attack_force > player_attack_force:
-        player_HP -= 1
+    if creature_HP > 0 and player_HP > 0:
+        if creature_attack_force > player_attack_force:
+            player_HP -= 2
+            story_text = (
+                f"A Barlangi Ember erősebbnek bizonyult. "
+                f"Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
+            left_target_label = "➔ Támadás"
+            left_choice_text = "Támadás"
+            left_target = "fight"
+            right_target_label = "➔ Szerencse"
+            right_choice_text = "Szerencse próbálása"
+            right_target = "luck_defend"
+        elif creature_attack_force == player_attack_force:
+            story_text = (
+                f"A Barlangi Ember és te egyenlő erősek voltatok. "
+                f"Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
+            left_target_label = "➔ Támadás"
+            left_choice_text = "Támadás"
+            left_target = "fight"
+            right_target_label = "➔ Támadás"
+            right_choice_text = "Támadás"
+            right_target = "fight"
+        elif creature_attack_force < player_attack_force:
+            creature_HP -= 2
+            story_text = (
+                f"Te voltál erősebb. "
+                f"Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
+            left_target_label = "➔ Támadás"
+            left_choice_text = "Támadás"
+            left_target = "fight"
+            right_target_label = "➔ Szerencse"
+            right_choice_text = "Szerencse próbálása"
+            right_target = "luck_attack"
 
-class luck(StoryPage):
+
+class Luck_attack(StoryPage):
     cube = random.randint(1, 6)
     luck = cube + 6
+    player_attack_force = 0
     page_badge = "387. oldal"
     bg_image_file = "387.png"
-    story_text = (
-            "Egy baltás alak állja el az utadat a járatban.\n"
-            "(Ide kerül a 387. oldal szövege és választásai.)"
-        )
+    
+    def player(player_attack_force):
+            cube_a = random.randint(1, 6)
+            cube_b = random.randint(1, 6)
+            player_attack_force = cube_a + cube_b + player_skill
+
+    player(player_attack_force)
+    
+    if player_attack_force < luck:
+        creature_HP -= 2
+        story_text = ("Szerencséd volt. A Barlangi Ember nem tudta kivédeni a sebzésedet."
+                      " Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
+    elif player_attack_force > luck:
+        creature_HP += 1
+        story_text = ("Balszerencséd volt. A Barlangi Ember kivédte a sebzésed egy részét."
+                      " Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
+    
     left_target_label = "➔ Támadás"
     left_choice_text = "Támadás"
     left_target = "fight"
     right_target_label = "➔ Támadás"
     right_choice_text = "Támadás"
     right_target = "fight"
+        
+class Luck_defend(StoryPage):
+    cube = random.randint(1, 6)
+    luck = cube + 6
+    creature_attack_force = 0
+    page_badge = "387. oldal"
+    bg_image_file = "387.png"
+    
+    def creature(creature_attack_force):
+            cube_a = random.randint(1, 6)
+            cube_b = random.randint(1, 6)
+            creature_attack_force = cube_a + cube_b + creature_skill
 
-
+    creature(creature_attack_force)
+    
+    if creature_attack_force < luck:
+        creature_HP += 1
+        story_text = ("Szerencséd volt. A Barlangi Ember nem tudott annyira megsebezni."
+                      " Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
+    elif creature_attack_force > luck:
+        player_HP -= 1
+        story_text = ("Balszerencséd volt. A Barlangi Ember erőset ütött."
+                      " Életerőd: {player_HP}, Barlangi ember életereje: {creature_HP}")
+    
+    left_target_label = "➔ Támadás"
+    left_choice_text = "Támadás"
+    left_target = "fight"
+    right_target_label = "➔ Támadás"
+    right_choice_text = "Támadás"
+    right_target = "fight"
 
 
 class EndPage(StoryPage):
@@ -601,6 +674,9 @@ PAGES = {
     "373": Page373,
     "387": Page387,
     "end": EndPage,
+    "fight": Fight,
+    "luck_attack": Luck_attack,
+    "luck_defend": Luck_defend
 }
 
 
