@@ -88,6 +88,106 @@ class BasePage(tk.Frame):
             justify=tk.CENTER,
             tags=tag,
         )
+
+
+class MenuPage(BasePage):
+    
+
+    bg_image_file = "menű 1.png"
+
+    # Coordinates of START, LOAD GAME, SETTINGS in menű 1.png (2x scaled)
+    MENU_BUTTONS = [
+        {"id": "start", "label": "START", "box": (254, 264, 380, 310)},
+        {"id": "load", "label": "LOAD GAME", "box": (252, 360, 466, 404)},
+        {"id": "settings", "label": "SETTINGS", "box": (250, 452, 440, 498)},
+    ]
+
+    def __init__(self, parent, controller):
+        super().__init__(parent, controller)
+        self._hovered_btn = None
+        self._popup_open = False
+        self._build_menu_overlays()
+        self.canvas.bind("<Motion>", self._on_mouse_move)
+        self.canvas.bind("<Leave>", self._on_mouse_leave)
+        self.canvas.bind("<Button-1>", self._on_click)
+
+    def _build_menu_overlays(self):
+        for item in self.MENU_BUTTONS:
+            x1, y1, x2, y2 = item["box"]
+            bid = item["id"]
+            # Subtle layered button frame over the menu artwork
+            self.canvas.create_rectangle(
+                x1, y1, x2, y2,
+                outline="#8a6d4b",
+                width=1,
+                tags=("menu_btn", f"btn_box_{bid}"),
+            )
+            # Hover pointer arrow (hidden until hovered)
+            self.canvas.create_text(
+                x1 - 14,
+                (y1 + y2) // 2,
+                text="",
+                font=("Segoe UI", 14, "bold"),
+                fill=HUD_GOLD,
+                tags=("menu_arrow", f"btn_arrow_{bid}"),
+            )
+
+    def _hit_test(self, x, y):
+        for item in self.MENU_BUTTONS:
+            x1, y1, x2, y2 = item["box"]
+            if x1 <= x <= x2 and y1 <= y <= y2:
+                return item["id"]
+        return None
+
+    def _set_hover(self, btn_id):
+        if btn_id == self._hovered_btn:
+            return
+        self._hovered_btn = btn_id
+        for item in self.MENU_BUTTONS:
+            bid = item["id"]
+            is_hi = bid == btn_id
+            self.canvas.itemconfigure(
+                f"btn_box_{bid}",
+                outline=HUD_GOLD if is_hi else "#8a6d4b",
+                width=2 if is_hi else 1,
+            )
+            self.canvas.itemconfigure(
+                f"btn_arrow_{bid}",
+                text="▶" if is_hi else "",
+            )
+        self.canvas.configure(cursor="hand2" if btn_id else "")
+
+    def _on_mouse_move(self, event):
+        if self._popup_open:
+            return
+        self._set_hover(self._hit_test(event.x, event.y))
+
+    def _on_mouse_leave(self, _event):
+        self._set_hover(None)
+
+    def _on_click(self, event):
+        if self._popup_open:
+            self.canvas.delete("menu_popup")
+            self._popup_open = False
+            return
+
+        hit = self._hit_test(event.x, event.y)
+        if hit == "start":
+            self.controller.show_page("1")
+        elif hit == "load":
+            self._show_placeholder_bubble("LOAD GAME\n\n(Csak UI – betöltés logika később)")
+        elif hit == "settings":
+            self._show_placeholder_bubble("SETTINGS\n\n(Csak UI – beállítások később)")
+
+    def _show_placeholder_bubble(self, msg):
+        self.canvas.delete("menu_popup")
+        self._draw_bubble(
+            96, 250, 416, 390,
+            text=f"{msg}\n\n[Kattints bárhová a bezáráshoz]",
+            font=("Georgia", 10, "bold"),
+            tag="menu_popup",
+        )
+        self._popup_open = True
         
 class StoryPage(BasePage):
     page_badge = ""
