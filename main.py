@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 import random
+import os
 
 SCALE = 2
 SCENE_WIDTH = 256 * SCALE   # 512
@@ -583,22 +584,6 @@ def _build_hand_pair(src_img, x0, y0, x1, y1, scale=SCALE):
         highlight = highlight.zoom(scale, scale)
 
     return normal, highlight, mask
-import os
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-IMAGES_DIR = os.path.join(BASE_DIR, "kepek")
-
-SCALE = 2
-SCENE_WIDTH = 256 * SCALE   # 512
-SCENE_HEIGHT = 320 * SCALE  # 640
-
-BUBBLE_BG = "#f5e8c8"
-BUBBLE_BORDER = "#4a2e16"
-BUBBLE_INNER = "#8c6239"
-BUBBLE_TEXT = "#23160c"
-HUD_BG = "#1f1610"
-HUD_GOLD = "#ffd966"
-HUD_TEXT = "#f5e8c8"
 
 
 class StoryGameApp(tk.Tk):
